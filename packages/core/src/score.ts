@@ -16,6 +16,10 @@ const PERMISSIVE_LICENSES = new Set([
 
 const COPYLEFT_LICENSES = new Set(["GPL-2.0", "GPL-3.0", "AGPL-3.0", "LGPL-2.1", "LGPL-3.0"]);
 
+/** Source-available and non-commercial licenses: the code is public, but its use is limited. */
+const RESTRICTED_LICENSE =
+  /^(BUSL|SSPL|Elastic|PolyForm|FSL-|CC-BY-NC)|^LicenseRef-(PolyForm|FSL|Sustainable-Use|.*(MITNC|non-?commercial))/i;
+
 function clamp(value: number, min = 0, max = 100): number {
   return Math.max(min, Math.min(max, value));
 }
@@ -47,7 +51,8 @@ function scoreMaintenance(repo: RepoData): number {
 
 function scoreTrust(repo: RepoData): number {
   let score = 50;
-  if (!repo.license) {
+  // A custom license (LicenseRef-*) says no more than a missing one until someone reads it.
+  if (!repo.license || RESTRICTED_LICENSE.test(repo.license) || repo.license.startsWith("LicenseRef-")) {
     score -= 30;
   } else if (PERMISSIVE_LICENSES.has(repo.license)) {
     score += 40;
@@ -75,6 +80,8 @@ function buildReasons(repo: RepoData, breakdown: ScoreBreakdown): string[] {
   else if (pushDays > 365) reasons.push(`Stale: no commits in over a year (${pushDays}d).`);
 
   if (!repo.license) reasons.push("No license detected — legal risk for commercial use.");
+  else if (RESTRICTED_LICENSE.test(repo.license)) reasons.push(`Not open source (${repo.license}) — use is restricted; read the terms.`);
+  else if (repo.license.startsWith("LicenseRef-")) reasons.push(`Custom license (${repo.license}) — read the terms before use.`);
   else if (COPYLEFT_LICENSES.has(repo.license)) reasons.push(`Copyleft license (${repo.license}) may impose obligations.`);
   else if (PERMISSIVE_LICENSES.has(repo.license)) reasons.push(`Permissive license (${repo.license}).`);
 

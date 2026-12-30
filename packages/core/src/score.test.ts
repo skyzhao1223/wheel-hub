@@ -60,6 +60,15 @@ test("copyleft license adds obligation warning", () => {
   assert.ok(e.reasons.some((r) => r.includes("Copyleft")));
 });
 
+test("a license that restricts use is trusted no more than a missing one", () => {
+  const none = evaluate(fixture({ license: null }));
+  for (const license of ["BUSL-1.1", "SSPL-1.0", "Elastic-2.0", "LicenseRef-FSL", "LicenseRef-Sustainable-Use", "PolyForm-Noncommercial-1.0.0", "CC-BY-NC-SA-4.0"]) {
+    const e = evaluate(fixture({ license }));
+    assert.equal(e.score, none.score, license);
+    assert.ok(e.reasons.some((r) => r.includes("Not open source") && r.includes("restricted")), license);
+  }
+});
+
 test("stale repo adds stale reason", () => {
   const e = evaluate(fixture({ pushedAt: "2020-01-01T00:00:00Z" }));
   assert.ok(e.reasons.some((r) => r.includes("Stale")));
