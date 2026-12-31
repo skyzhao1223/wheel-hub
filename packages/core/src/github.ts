@@ -1,3 +1,4 @@
+import { detectLicense } from "./license.js";
 import type { RepoData, SearchOptions } from "./types.js";
 
 const API = "https://api.github.com";
@@ -75,5 +76,16 @@ export async function searchRepos(query: string, options: SearchOptions = {}): P
 
 export async function getRepo(fullName: string): Promise<RepoData> {
   const raw = (await ghFetch(`/repos/${fullName}`)) as RawRepo;
-  return toRepoData(raw);
+  const repo = toRepoData(raw);
+  // GitHub reports NOASSERTION ("Other") when a license file exists but does not
+  // match a template. Read the file rather than claiming there is no license.
+  if (raw.license?.spdx_id === "NOASSERTION") {
+    try {
+      const file = (await ghFetch(`/repos/${fullName}/license`)) as { content?: string };
+      repo.license = detectLicense(Buffer.from(file.content ?? "", "base64").toString("utf8")).spdx;
+    } catch {
+      // Best effort: keep "unknown" when the file cannot be read.
+    }
+  }
+  return repo;
 }
